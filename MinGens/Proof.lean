@@ -1,9 +1,17 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
 import Mathlib
 import MinGens.Trunc
 import MinGens.InitI
 import MinGens.Init
 
-open MvPolynomial
+/-!
+-/
+
+open MvPolynomial AddMonoidAlgebra
 
 attribute [local instance] MvPolynomial.gradedAlgebra
 
@@ -19,9 +27,9 @@ lemma finrank_trunc_initI (hI : IsSingleDegGen I) :
   rw [← this]
   clear this
   unfold homogeneousSubmoduleI
-  rw [grading_init _ (single_deg_gen_homo hI), Submodule.coe_restrictScalars]
-  conv => lhs; rw [← minDeg_initI (m := m) (single_deg_gen_homo hI), ← homogeneousSubmoduleI,
-    homoSubI_trunc, minDeg_initI (single_deg_gen_homo hI)]
+  rw [grading_init _ (isHomogeneous_of_isSingleDegGen hI), Submodule.coe_restrictScalars]
+  conv => lhs; rw [← minDeg_initI (m := m) (isHomogeneous_of_isSingleDegGen hI),
+    ← homogeneousSubmoduleI, homogSubI_trunc, minDeg_initI (isHomogeneous_of_isSingleDegGen hI)]
   rw [homogeneousSubmoduleI, restrictScalars_initI]
 
 
@@ -32,7 +40,7 @@ lemma monomial_span_eq_homoSubI (s : Set (σ →₀ ℕ))
   refine le_antisymm ?_ ?_
   · rw [Submodule.span_le]
     intro f
-    simp only [Set.mem_image, Set.mem_setOf_eq, homogeneousSubmoduleI, Submodule.coe_inf,
+    simp only [Set.mem_image, Set.mem_ofPred_eq, homogeneousSubmoduleI, Submodule.coe_inf,
       Submodule.coe_restrictScalars, Set.mem_inter_iff, SetLike.mem_coe, mem_homogeneousSubmodule,
       forall_exists_index, and_imp]
     intro a ha had haf
@@ -65,14 +73,14 @@ lemma monomial_span_eq_homoSubI (s : Set (σ →₀ ℕ))
       refine Nat.sInf_le ?_
       simp only [homogeneousSubmoduleI, ne_eq, Submodule.eq_bot_iff, Submodule.mem_inf,
         mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall,
-        Set.mem_setOf_eq]
+        Set.mem_ofPred_eq]
       use (monomial a (1 : F))
       simp only [monomial_eq_zero, one_ne_zero, not_false_eq_true, exists_prop, and_true,
         isHomogeneous_monomial _ (by rfl), true_and]
       rw [h]
       refine Submodule.mem_span_of_mem ?_
       simp [ha]
-    have hm : monomial c (coeff c f) = (coeff c f) • monomial c (1 : F) := by
+    have hm : monomial c (coeff f c) = (coeff f c) • monomial c (1 : F) := by
       rw [smul_eq_C_mul, C_mul_monomial, mul_one]
     rw [hm]
     refine Submodule.smul_mem _ _ ?_
@@ -93,7 +101,7 @@ theorem exists_singleDeg_finset_of_exists_set
   have hI' := monomial_span_eq_homoSubI s hs
   have : Module.Finite F (Submodule.span F ((fun c ↦ monomial c (1 : F)) '' t)) := by
     rw [hI']
-    exact homoSubI_mod_fin (minDeg I) I
+    exact homogSubI_mod_fin (minDeg I) I
   obtain ⟨s', hs, hsr, hsp, hsi⟩ := Submodule.exists_finset_span_eq_linearIndepOn F
     ((fun c ↦ monomial c (1 : F)) '' t)
   have hs' : ∀ x : s', ∃ c, x.1 = monomial c (1 : F) := by
@@ -130,7 +138,7 @@ theorem exists_singleDeg_finset_of_exists_set
     simp only at hx'
     rw [hx'] at hx
     apply hs at hx
-    simp only [Set.mem_image, Set.mem_setOf_eq, ne_eq, one_ne_zero, not_false_eq_true,
+    simp only [Set.mem_image, Set.mem_ofPred_eq, ne_eq, one_ne_zero, not_false_eq_true,
       monomial_left_inj, exists_eq_right, t] at hx
     exact hx.2
   · rw [← hI', ← hsr, Finset.card_image_of_injective]
@@ -148,7 +156,7 @@ lemma linearIndependent_of_monomial {M : Submodule F (MvPolynomial σ F)} {b : F
   refine linearIndependent_of_distinct_degrees (m := m) ?_ ?_
   · intro ⟨x, hx⟩ ⟨y, hy⟩ hxy
     simp only [ne_eq, Subtype.mk.injEq] at hxy ⊢
-    contrapose! hxy
+    contrapose hxy
     obtain ⟨c, hc⟩ := h x hx
     obtain ⟨d, hd⟩ := h y hy
     classical simp [hc, hd, m.degree_monomial] at hxy
@@ -156,7 +164,7 @@ lemma linearIndependent_of_monomial {M : Submodule F (MvPolynomial σ F)} {b : F
   · intro ⟨x, hx⟩
     obtain ⟨c, hc⟩ := h x hx
     suffices x.1 ≠ 0 by
-      contrapose! this
+      contrapose this
       simp_all
     simp [hc]
 
@@ -164,14 +172,14 @@ theorem minGens_bound_monomial {I J : Ideal (MvPolynomial σ F)} (hIs : IsSingle
     (hJs : IsSingleDegGen J) (hIB : I ≠ ⊥) (hJB : J ≠ ⊥)
     (hI : ∃ s : Set (σ →₀ ℕ), I = Ideal.span ((fun d => monomial d (1 : F)) '' s))
     (hJ : ∃ s : Set (σ →₀ ℕ), J = Ideal.span ((fun d ↦ monomial d (1 : F)) '' s)) :
-    min_gen_size I + min_gen_size J - 1 ≤ min_gen_size (I * J) := by
+    minGenSize I + minGenSize J - 1 ≤ minGenSize (I * J) := by
   by_cases! hJT : J = ⊤
   · simp [hJT]
   classical
-  have hIJs := singleDegGen_mul hIs hJs
-  rw [mgs_eq_rank hIs, mgs_eq_rank hJs, mgs_eq_rank hIJs]
+  have hIJs := isSingleDegGen_mul hIs hJs
+  rw [mgs_eq_finrank hIs, mgs_eq_finrank hJs, mgs_eq_finrank hIJs]
   have : Module.Finite F (homogeneousSubmoduleI (minDeg (I * J)) (I * J)) :=
-    homoSubI_mod_fin (minDeg (I * J)) (I * J)
+    homogSubI_mod_fin (minDeg (I * J)) (I * J)
   obtain ⟨s, hI, hsd, hsc⟩ := exists_singleDeg_finset_of_exists_set hI hIs
   obtain ⟨t, hJ, htd, htc⟩ := exists_singleDeg_finset_of_exists_set hJ hJs
   have hs : s.Nonempty := by
@@ -182,7 +190,7 @@ theorem minGens_bound_monomial {I J : Ideal (MvPolynomial σ F)} (hIs : IsSingle
     simp [hJ, hJB]
   let a : Lex (σ →₀ ℕ) := Finset.max' s hs
   let b : Lex (σ →₀ ℕ) := Finset.min' t ht
-  let t' : Finset (σ →₀ ℕ) := t \ {b}
+  let t' : Finset (σ →₀ ℕ) := t \ {ofLex b}
   let φ : s → (homogeneousSubmoduleI (minDeg (I * J)) (I * J)) :=
     fun ⟨c, hc⟩ ↦ ⟨monomial (c + ofLex b) 1, by
       simp only [homogeneousSubmoduleI, Ideal.restrictScalars_mul, Submodule.mem_inf,
@@ -192,7 +200,7 @@ theorem minGens_bound_monomial {I J : Ideal (MvPolynomial σ F)} (hIs : IsSingle
         simp only [map_add, hsd c hc, minDeg_mul_eq_add_minDeg hIs hJs hIB hJB,
           Nat.add_left_cancel_iff]
         exact htd b <| Finset.min'_mem (α := Lex (σ →₀ ℕ)) t ht
-      · rw [← mul_one 1, ← monomial_mul]
+      · rw [← mul_one 1, ← monomial_mul_monomial]
         refine Submodule.mul_mem_mul ?_ ?_
         · simp only [hI, Submodule.restrictScalars_mem]
           refine Submodule.mem_span_of_mem ?_
@@ -214,7 +222,7 @@ theorem minGens_bound_monomial {I J : Ideal (MvPolynomial σ F)} (hIs : IsSingle
         simp only [map_add, htd c hc.1, minDeg_mul_eq_add_minDeg hIs hJs hIB hJB,
           Nat.add_right_cancel_iff]
         exact hsd a <| Finset.max'_mem (α := Lex (σ →₀ ℕ)) s hs
-      · rw [← mul_one 1, ← monomial_mul]
+      · rw [← mul_one 1, ← monomial_mul_monomial]
         refine Submodule.mul_mem_mul ?_ ?_
         · simp only [hI, Submodule.restrictScalars_mem]
           refine Submodule.mem_span_of_mem ?_
@@ -241,8 +249,8 @@ theorem minGens_bound_monomial {I J : Ideal (MvPolynomial σ F)} (hIs : IsSingle
             add_left_inj, SetLike.coe_eq_coe, φ] at hcd
           exact hcd
       · have htt' : t.card - 1 = t'.card := by
-          have hb : b ∈ t := Finset.min'_mem (α := Lex (σ →₀ ℕ)) t ht
-          simp [t', Finset.card_sdiff, Finset.singleton_inter_of_mem hb]
+          have hbt : ofLex b ∈ t := Finset.min'_mem (α := Lex (σ →₀ ℕ)) t ht
+          simp [t', Finset.card_sdiff, Finset.singleton_inter_of_mem hbt]
         rw [← htc, htt',
           Finset.card_image_of_injective (f := ψ) (Finset.univ : Finset t') ?_]
         · simp
@@ -250,12 +258,12 @@ theorem minGens_bound_monomial {I J : Ideal (MvPolynomial σ F)} (hIs : IsSingle
           simp only [Subtype.mk.injEq, ne_eq, one_ne_zero, not_false_eq_true, monomial_left_inj,
             add_right_inj, SetLike.coe_eq_coe, ψ] at hcd
           exact hcd
-    · have : Module.Finite F (homogeneousSubmoduleI (minDeg J) J) := homoSubI_mod_fin (minDeg J) J
+    · have : Module.Finite F (homogeneousSubmoduleI (minDeg J) J) := homogSubI_mod_fin (minDeg J) J
       rw [Submodule.one_le_finrank_iff]
       refine minDeg_mem ?_
       rw [ne_eq, minDeg_zero_iff]
       · simp [hJB, hJT]
-      · exact single_deg_gen_homo hJs
+      · exact isHomogeneous_of_isSingleDegGen hJs
     · rw [Finset.disjoint_iff_ne]
       intro f hf g hg
       simp only [Finset.univ_eq_attach, Finset.mem_image, Finset.mem_attach, true_and,
@@ -274,11 +282,9 @@ theorem minGens_bound_monomial {I J : Ideal (MvPolynomial σ F)} (hIs : IsSingle
         · refine Finset.min'_le _ _ ?_
           rw [Finset.mem_sdiff] at hd
           exact hd.1
-        · contrapose! hd
+        · contrapose hd
           rw [Finset.mem_sdiff, hd]
-          simp only [Finset.mem_singleton, not_and, Decidable.not_not]
-          intro _
-          rfl
+          simp
   rw [← hu]
   refine LinearIndependent.finset_card_le_finrank ?_
   refine linearIndependent_of_monomial ?_
@@ -296,34 +302,36 @@ theorem minGens_bound_monomial {I J : Ideal (MvPolynomial σ F)} (hIs : IsSingle
 open Classical in
 theorem minGens_bound {I J : Ideal (MvPolynomial σ F)} (hI : IsSingleDegGen I)
     (hJ : IsSingleDegGen J) (hIB : I ≠ ⊥) (hJB : J ≠ ⊥) :
-    min_gen_size I + min_gen_size J - 1 ≤ min_gen_size (I * J) := by
+    minGenSize I + minGenSize J - 1 ≤ minGenSize (I * J) := by
   let m : MonomialOrder σ := MonomialOrder.lex
   have hI' := isSingleDegGen_trunc (I := initI m I)
   have hJ' := isSingleDegGen_trunc (I := initI m J)
   have hIJ' : IsSingleDegGen ((trunc (initI m I)) * (trunc (initI m J))) :=
-    singleDegGen_mul hI' hJ'
-  have hIBi : initI m I ≠ ⊥ := initI_ne_bot hIB (single_deg_gen_homo hI)
-  have hJBi : initI m J ≠ ⊥ := initI_ne_bot hJB (single_deg_gen_homo hJ)
-  have hIB' : trunc (initI m I) ≠ ⊥ := trunc_ne_bot hIBi initI_homo
-  have hJB' : trunc (initI m J) ≠ ⊥ := trunc_ne_bot hJBi initI_homo
+    isSingleDegGen_mul hI' hJ'
+  have hIBi : initI m I ≠ ⊥ := initI_ne_bot hIB (isHomogeneous_of_isSingleDegGen hI)
+  have hJBi : initI m J ≠ ⊥ := initI_ne_bot hJB (isHomogeneous_of_isSingleDegGen hJ)
+  have hIB' : trunc (initI m I) ≠ ⊥ := trunc_ne_bot hIBi initI_homog
+  have hJB' : trunc (initI m J) ≠ ⊥ := trunc_ne_bot hJBi initI_homog
   have := minGens_bound_monomial hI' hJ' hIB' hJB'
     (trunc_monomial (initI_monomial (m := m) (I := I)))
     (trunc_monomial (initI_monomial (m := m) (I := J)))
-  have hIJ := singleDegGen_mul hI hJ
-  rw [mgs_eq_rank hI, mgs_eq_rank hJ, mgs_eq_rank hIJ, ← finrank_trunc_initI (m := m) hIJ]
-  rw [mgs_eq_rank hI', mgs_eq_rank hJ', mgs_eq_rank hIJ',
+  have hIJ := isSingleDegGen_mul hI hJ
+  rw [mgs_eq_finrank hI, mgs_eq_finrank hJ, mgs_eq_finrank hIJ, ← finrank_trunc_initI (m := m) hIJ]
+  rw [mgs_eq_finrank hI', mgs_eq_finrank hJ', mgs_eq_finrank hIJ',
     minDeg_mul_eq_add_minDeg hI' hJ' hIB' hJB', minDeg_trunc, minDeg_trunc,
-    minDeg_initI (single_deg_gen_homo hI), minDeg_initI (single_deg_gen_homo hJ),
+    minDeg_initI (isHomogeneous_of_isSingleDegGen hI),
+    minDeg_initI (isHomogeneous_of_isSingleDegGen hJ),
     finrank_trunc_initI hI, finrank_trunc_initI hJ,
     ← minDeg_mul_eq_add_minDeg hI hJ hIB hJB] at this
   refine le_trans this ?_
   have : Module.Finite F (homogeneousSubmoduleI (minDeg (I * J)) (trunc (initI m (I * J)))) :=
-    homoSubI_mod_fin (minDeg (I * J)) _
-  refine Submodule.finrank_mono <| homoSubI_monotone (minDeg (I * J)) ?_
-  refine le_trans (trunc_mul initI_homo initI_homo) ?_
+    homogSubI_mod_fin (minDeg (I * J)) _
+  refine Submodule.finrank_mono <| homogSubI_monotone (minDeg (I * J)) ?_
+  refine le_trans (trunc_mul initI_homog initI_homog) ?_
   refine trunc_monotone ?_ ?_
-  · rw [minDeg_mul_of_homo initI_homo initI_homo hIBi hJBi,
-      minDeg_initI (single_deg_gen_homo hI), minDeg_initI (single_deg_gen_homo hJ),
-      minDeg_initI (single_deg_gen_homo (singleDegGen_mul hI hJ)),
+  · rw [minDeg_mul_of_homog initI_homog initI_homog hIBi hJBi,
+      minDeg_initI (isHomogeneous_of_isSingleDegGen hI),
+      minDeg_initI (isHomogeneous_of_isSingleDegGen hJ),
+      minDeg_initI (isHomogeneous_of_isSingleDegGen (isSingleDegGen_mul hI hJ)),
       minDeg_mul_eq_add_minDeg hI hJ hIB hJB]
   · exact initI_mul

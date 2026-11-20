@@ -1,8 +1,15 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
 import Mathlib
 import MinGens.Basic
 
+/-!
+-/
 
-open MvPolynomial
+open MvPolynomial AddMonoidAlgebra
 
 attribute [local instance] MvPolynomial.gradedAlgebra
 
@@ -55,29 +62,29 @@ theorem init_monomial (I : Ideal (MvPolynomial σ F)) : ∃ s : Set (σ →₀ �
   intro b hb
   by_cases! ha0 : a = 0
   · simp [ha0]
-  by_cases! hb0 : monomial b (coeff b (φ a)) = 0
+  by_cases! hb0 : monomial b (coeff (φ a) b) = 0
   · simp [hb0]
   refine Submodule.mem_span_of_mem ?_
   apply ht at hat
   simp only [Set.mem_image, SetLike.mem_coe] at hat ⊢
   obtain ⟨x, hx, hxa⟩ := hat
-  use (monomial b (coeff b (φ a))) * x
+  use (monomial b (coeff (φ a) b)) * x
   constructor
   · exact Ideal.mul_mem_left I _ hx
   · simp only [← m.C_mul_leadingCoeff_monomial_degree, MonomialOrder.leadingCoeff_mul,
       MonomialOrder.leadingCoeff_monomial, C_mul]
     conv => rhs; rhs; rw [← hxa, ← m.C_mul_leadingCoeff_monomial_degree]
     have hx0 : x ≠ 0 := by
-      contrapose! ha0
+      contrapose ha0
       simp_all
-    rw [m.degree_mul hb0 hx0, ← one_mul 1, ← monomial_mul, one_mul]
+    rw [m.degree_mul hb0 hx0, ← one_mul 1, ← monomial_mul_monomial, one_mul]
     simp only [ne_eq, monomial_eq_zero] at hb0
-    have : Decidable (coeff b (φ a) = 0) := isFalse hb0
+    have : Decidable (coeff (φ a) b = 0) := isFalse hb0
     simp only [m.degree_monomial, hb0, ↓reduceIte]
-    conv => rhs; lhs; rw [← mul_one (coeff b (φ a)), ← C_mul_monomial]
+    conv => rhs; lhs; rw [← mul_one (coeff (φ a) b), ← C_mul_monomial]
     ring
 
-lemma init_homoSub {n : ℕ} : init m (homogeneousSubmodule σ F n) ≤ homogeneousSubmodule σ F n := by
+lemma init_homogSub {n : ℕ} : init m (homogeneousSubmodule σ F n) ≤ homogeneousSubmodule σ F n := by
   rw [init, Submodule.span_le]
   intro f
   by_cases! hf0 : f = 0
@@ -133,10 +140,10 @@ theorem grading_init (M : Submodule F (MvPolynomial σ F)) {n : ℕ}
     (homogeneousSubmodule σ F n) ⊓ (init m M) := by
   refine le_antisymm ?_ ?_
   · rw [Submodule.coe_inf]
-    exact le_trans (init_inf_le_inf_init _) <| inf_le_inf_right _ init_homoSub
+    exact le_trans (init_inf_le_inf_init _) <| inf_le_inf_right _ init_homogSub
   · suffices ∀ d : σ →₀ ℕ, monomial d (1 : F) ∈ homogeneousSubmodule σ F n ⊓ init m M →
         monomial d (1 : F) ∈ init m (homogeneousSubmodule σ F n ⊓ M) by
-      simp only [Submodule.mem_inf, mem_homogeneousSubmodule, Set.inf_eq_inter, and_imp] at this
+      simp only [Submodule.mem_inf, mem_homogeneousSubmodule, and_imp] at this
       intro f
       simp only [Submodule.mem_inf, mem_homogeneousSubmodule, Submodule.coe_inf, and_imp]
       intro hf hfm
@@ -146,13 +153,16 @@ theorem grading_init (M : Submodule F (MvPolynomial σ F)) {n : ℕ}
       have hd' := hd
       apply IsHomogeneous.degree_eq_sum_deg_support hf at hd
       specialize this d <| isHomogeneous_monomial _ hd.symm
-      rw [← mul_one (coeff d f), ← C_mul_monomial, ← smul_eq_C_mul]
+      rw [← mul_one (coeff f d), ← C_mul_monomial, ← smul_eq_C_mul]
       refine Submodule.smul_mem _ _ ?_
       refine this ?_
       rw [init, Submodule.mem_span_iff_exists_finset_subset] at hfm
       obtain ⟨φ, t, ht, hφt, hf⟩ := hfm
-      apply_fun coeff d at hf
-      simp only [coeff_sum, coeff_smul, smul_eq_mul] at hf
+      apply_fun coeff at hf
+      rw [Finsupp.ext_iff] at hf
+      specialize hf d
+      simp only [AddMonoidAlgebra.coeff_sum, AddMonoidAlgebra.coeff_smul, sum_apply,
+        Finsupp.coe_smul, Pi.smul_apply, smul_eq_mul] at hf
       rw [mem_support_iff, ← hf] at hd'
       apply Finset.exists_ne_zero_of_sum_ne_zero at hd'
       obtain ⟨g, hgt, hgc⟩ := hd'
@@ -180,8 +190,11 @@ theorem grading_init (M : Submodule F (MvPolynomial σ F)) {n : ℕ}
     intro hch hcm
     rw [init, Submodule.mem_span_iff_exists_finset_subset] at hcm
     obtain ⟨φ, t, ht, hφt, hc⟩ := hcm
-    apply_fun coeff c at hc
-    classical simp only [smul_eq_C_mul, coeff_sum, coeff_C_mul, coeff_monomial, ↓reduceIte] at hc
+    apply_fun coeff at hc
+    rw [Finsupp.ext_iff] at hc
+    specialize hc c
+    classical simp only [AddMonoidAlgebra.coeff_sum, AddMonoidAlgebra.coeff_smul, sum_apply,
+      Finsupp.coe_smul, Pi.smul_apply, smul_eq_mul, coeff_monomial, ↓reduceIte] at hc
     have h01 := one_ne_zero' F
     rw [← hc] at h01
     apply Finset.exists_ne_zero_of_sum_ne_zero at h01
@@ -206,7 +219,7 @@ theorem grading_init (M : Submodule F (MvPolynomial σ F)) {n : ℕ}
     have hmx : (m.degree x).degree = c.degree := by rw [hgc.1]
     rw [← leadingTerm_homogeneousComponent hmx]
     refine Submodule.mem_span_of_mem ?_
-    simp only [Set.inf_eq_inter, Set.mem_image, Set.mem_inter_iff, SetLike.mem_coe,
+    simp only [Set.mem_image, Set.mem_inter_iff, SetLike.mem_coe,
       mem_homogeneousSubmodule]
     use homogeneousComponent c.degree x
     constructor
@@ -220,15 +233,15 @@ theorem grading_init (M : Submodule F (MvPolynomial σ F)) {n : ℕ}
         rwa [← DirectSum.Decomposition.decompose'_eq, decomposition.decompose'_apply] at hx
     rfl
 
-lemma init_homoSubI {n : ℕ} {I : Ideal (MvPolynomial σ F)}
+lemma init_homogSubI {n : ℕ} {I : Ideal (MvPolynomial σ F)}
     (hI : I.IsHomogeneous (homogeneousSubmodule σ F)) :
     init m (homogeneousSubmoduleI n I) = (homogeneousSubmodule σ F n) ⊓ (init m I) := by
   rw [homogeneousSubmoduleI, grading_init _ hI]
   congr 1
 
 
-lemma Finset.apply_sup'_eq_sup'_comp {α β ι : Type*} [LinearOrder α] {s : Finset ι} {f : ι → α}
-    [OrderBot α] [SemilatticeSup β] [OrderBot β] {g : α → β} (mono_g : Monotone g)
+lemma Finset.apply_sup'_eq_sup'_comp_of_monotone {α β ι : Type*} [LinearOrder α] {s : Finset ι}
+    {f : ι → α} [OrderBot α] [SemilatticeSup β] [OrderBot β] {g : α → β} (mono_g : Monotone g)
     (H : s.Nonempty) : g (s.sup' H f) = s.sup' H (g ∘ f) := by
   rw [Finset.sup'_eq_sup, Finset.sup'_eq_sup]
   exact Finset.apply_sup_eq_sup_comp_of_nonempty mono_g H
@@ -245,8 +258,7 @@ lemma sum_zero_distinct_degrees' {M : Submodule F (MvPolynomial σ F)}
       simp only [EmbeddingLike.apply_eq_iff_eq]
       contrapose!
       exact h i j
-    · simp only
-      intro i j
+    · intro i j
       rfl
   let boti : Bot ι := { bot := Classical.choose h00 }
   let obi : OrderBot ι := by
@@ -291,7 +303,7 @@ lemma sum_zero_distinct_degrees' {M : Submodule F (MvPolynomial σ F)}
     contradiction
   apply_fun (m.degree ∘ Subtype.val) at hs
   simp only [← Finset.sum_erase_add _ _ hjss, Function.comp_apply, Submodule.coe_add,
-    AddSubmonoidClass.coe_finset_sum, SetLike.val_smul, ZeroMemClass.coe_zero,
+    AddSubmonoidClass.coe_finsetSum, SetLike.val_smul, ZeroMemClass.coe_zero,
     MonomialOrder.degree_zero] at hs
   contrapose! hs
   have hgr : IsRegular (g j) := IsRegular.of_ne_zero hs
@@ -311,7 +323,7 @@ lemma sum_zero_distinct_degrees' {M : Submodule F (MvPolynomial σ F)}
     · exact Finset.max'_erase_ne_self hsj
   unfold Finset.max'
   have hmm : Monotone (fun k ↦ m.toSyn (m.degree (v k).1)) := fun _ _ a ↦ a
-  rw [Finset.apply_sup'_eq_sup'_comp hmm]
+  rw [Finset.apply_sup'_eq_sup'_comp_of_monotone hmm]
   simp only [Function.comp_apply, id_eq, Finset.sup'_eq_sup]
   refine Finset.sup_congr rfl ?_
   intro k hk
@@ -388,7 +400,7 @@ lemma linearIndependent_of_distinct_degrees {M : Submodule F (MvPolynomial σ F)
 
 lemma exists_reduced_elts {c : σ →₀ ℕ} (hc : c ∈ m.degree '' (SetLike.coe V \ {0})) :
     ∃ f ∈ V, m.degree f = c ∧ m.leadingCoeff f = 1 := by
-  simp only [Set.mem_image, Set.mem_diff, SetLike.mem_coe, Set.mem_singleton_iff, ne_eq] at hc
+  simp only [Set.mem_image, Set.mem_sdiff, SetLike.mem_coe, Set.mem_singleton_iff, ne_eq] at hc
   obtain ⟨g, ⟨hg, hg0⟩, hgc⟩ := hc
   use C (m.leadingCoeff g)⁻¹ * g
   rw [← m.leadingCoeff_eq_zero_iff] at hg0
@@ -413,7 +425,7 @@ private noncomputable def ψ : (m.degree '' (SetLike.coe V \ {0})) → init m (S
     rw [Set.mem_image] at hc
     obtain ⟨f, hf, hfc⟩ := hc
     rw [← hfc]
-    simp only [Set.mem_diff, SetLike.mem_coe, Set.mem_singleton_iff, ne_eq] at hf
+    simp only [Set.mem_sdiff, SetLike.mem_coe, Set.mem_singleton_iff, ne_eq] at hf
     obtain ⟨hf, hf0⟩ := hf
     have h1 : 1 = (m.leadingCoeff f)⁻¹ * (m.leadingCoeff f) := by
       rw [inv_mul_cancel₀]
@@ -450,7 +462,7 @@ lemma mem_span_range {f : MvPolynomial σ F} (h : f ∈ V) :
   by_cases! hf0 : f = 0
   · simp [hf0]
   have hc : m.degree f ∈ m.degree '' (SetLike.coe V \ {0}) := by
-    simp only [Set.mem_image, Set.mem_diff, SetLike.mem_coe, Set.mem_singleton_iff, ne_eq]
+    simp only [Set.mem_image, Set.mem_sdiff, SetLike.mem_coe, Set.mem_singleton_iff, ne_eq]
     use f
   let g := Classical.choose <| exists_reduced_elts V hc
   let ⟨hg, hgd, hgc⟩ := Classical.choose_spec <| exists_reduced_elts V hc
@@ -464,7 +476,7 @@ lemma mem_span_range {f : MvPolynomial σ F} (h : f ∈ V) :
     rw [← smul_eq_C_mul]
     refine Submodule.smul_mem _ _ ?_
     refine Submodule.mem_span_of_mem ?_
-    simp only [Set.mem_image, Set.mem_range, φ, Subtype.exists, Set.mem_diff,
+    simp only [Set.mem_image, Set.mem_range, φ, Subtype.exists, Set.mem_sdiff,
       SetLike.mem_coe, Set.mem_singleton_iff, ne_eq, Subtype.mk.injEq, exists_and_left, exists_prop,
       exists_eq_right_right, hg, and_true, g]
     use m.degree f
@@ -484,7 +496,7 @@ lemma mem_span_range {f : MvPolynomial σ F} (h : f ∈ V) :
   refine (h (m.toSyn (m.degree (m.reduce hgu f))) ?_) _ hr rfl
   rw [← hfd]
   refine MonomialOrder.degree_reduce_lt hgu hgd.le ?_
-  contrapose! hd0
+  contrapose hd0
   rw [← hfd, hd0, map_zero]
 
 lemma span_range_eq : Submodule.span F (Subtype.val '' Set.range (φ V m)) = V := by
@@ -502,10 +514,11 @@ theorem rank_init : Module.rank F (init m (SetLike.coe V)) = Module.rank F V := 
     · simp [φ]
       grind
     · simp only [φ, ne_eq, Submodule.mk_eq_zero, Subtype.forall, Set.mem_image,
-        Set.mem_diff, SetLike.mem_coe, Set.mem_singleton_iff, forall_exists_index, forall_and_index]
+        Set.mem_sdiff, SetLike.mem_coe, Set.mem_singleton_iff, forall_exists_index,
+        forall_and_index]
       intro c f hf hf0 hfc
       have hc : c ∈ m.degree '' (SetLike.coe V \ {0}) := by
-        simp only [Set.mem_image, Set.mem_diff, SetLike.mem_coe, Set.mem_singleton_iff, ne_eq]
+        simp only [Set.mem_image, Set.mem_sdiff, SetLike.mem_coe, Set.mem_singleton_iff, ne_eq]
         use f
       obtain ⟨hg, hgc, hg1⟩ := Classical.choose_spec (exists_reduced_elts _ hc)
       contrapose! hg1
@@ -525,7 +538,7 @@ theorem rank_init : Module.rank F (init m (SetLike.coe V)) = Module.rank F V := 
     · rw [Submodule.span_le]
       intro f
       simp [ψ]
-    · unfold init
+    · conv_lhs => unfold init
       rw [Submodule.span_le]
       intro f
       simp only [Set.mem_image, SetLike.mem_coe, forall_exists_index, and_imp]
@@ -537,20 +550,25 @@ theorem rank_init : Module.rank F (init m (SetLike.coe V)) = Module.rank F V := 
       rw [← mul_one (m.leadingCoeff g), ← C_mul_monomial, ← smul_eq_C_mul]
       refine Submodule.smul_mem _ _ ?_
       refine Submodule.mem_span_of_mem ?_
-      simp only [Set.mem_image, Set.mem_range, ψ, Subtype.exists, Set.mem_diff, SetLike.mem_coe,
-        Set.mem_singleton_iff, ne_eq, Subtype.mk.injEq, exists_prop, exists_exists_and_eq_and,
-        exists_eq_right_right, one_ne_zero, not_false_eq_true, monomial_left_inj]
-      constructor
-      · have h1 : 1 = (m.leadingCoeff g)⁻¹ * m.leadingCoeff g := by
+      simp only [Set.mem_image, Set.mem_range, Subtype.exists, Set.mem_sdiff, SetLike.mem_coe,
+        Set.mem_singleton_iff, ne_eq, ↓existsAndEq, and_true, exists_and_right, exists_eq_right]
+      use (by
+        refine Submodule.mem_span_of_mem ?_
+        simp only [Set.mem_image, SetLike.mem_coe]
+        have h1 : 1 = (m.leadingCoeff g)⁻¹ * m.leadingCoeff g := by
           rw [inv_mul_cancel₀ ?_]
           rw [MonomialOrder.leadingCoeff_ne_zero_iff]
           exact hg0
-        rw [h1, ← C_mul_monomial, ← smul_eq_C_mul]
-        refine Submodule.smul_mem _ _ ?_
-        refine Submodule.mem_span_of_mem ?_
-        simp only [Set.mem_image, SetLike.mem_coe]
-        use g
-      · use g
+        use C (m.leadingCoeff g)⁻¹ * g
+        constructor
+        · rw [← smul_eq_C_mul]
+          exact Submodule.smul_mem _ _ hg
+        simp only [MonomialOrder.leadingTerm_mul, MonomialOrder.leadingTerm_C, h1]
+        rw [← C_mul_monomial]
+        congr 2)
+      use g
+      use (by tauto)
+      simp [ψ]
   have hφ : Function.Injective (φ V m) := by
     intro ⟨c, hc⟩ ⟨d, hd⟩ hcd
     simp only [φ, Subtype.mk.injEq] at hcd ⊢

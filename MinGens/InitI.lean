@@ -1,10 +1,17 @@
+/-
+Copyright (c) 2026 Noah Walker. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Noah Walker
+-/
 import Mathlib
 import SymmetricIdeals
 import MinGens.Basic
 import MinGens.Init
 
+/-!
+-/
 
-open MvPolynomial
+open MvPolynomial AddMonoidAlgebra
 
 attribute [local instance] MvPolynomial.gradedAlgebra
 
@@ -41,7 +48,7 @@ lemma initI_eq_init : SetLike.coe (initI m I) = SetLike.coe (init m (SetLike.coe
     refine Submodule.mem_span_of_mem ?_
     simp only [Set.mem_image, SetLike.mem_coe] at hg ⊢
     obtain ⟨x, hx, hxg⟩ := hg
-    use (monomial c (coeff c (φ f))) * x
+    use (monomial c (coeff (φ f) c)) * x
     constructor
     · exact Ideal.mul_mem_left _ _ hx
     · simp [m.leadingTerm_mul, hxg]
@@ -55,14 +62,14 @@ lemma minDeg_initI (hI : I.IsHomogeneous (homogeneousSubmodule σ F)) :
   ext n
   simp only [homogeneousSubmoduleI, ne_eq, Submodule.eq_bot_iff, Submodule.mem_inf,
     mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall,
-    Set.mem_setOf_eq]
+    Set.mem_ofPred_eq]
   simp only [← SetLike.mem_coe]
   rw [initI_eq_init]
   simp only [SetLike.mem_coe, exists_prop]
   have h : (∃ x, x.IsHomogeneous n ∧ x ∈ init m (SetLike.coe I) ∧ x ≠ 0) ↔
       homogeneousSubmodule σ F n ⊓ (init m (SetLike.coe I)) ≠ ⊥ := by
     simp [Submodule.eq_bot_iff]
-  rw [h, ← init_homoSubI hI, ne_eq, Submodule.eq_bot_iff]
+  rw [h, ← init_homogSubI hI, ne_eq, Submodule.eq_bot_iff]
   push Not
   clear h
   constructor
@@ -88,7 +95,7 @@ lemma minDeg_initI (hI : I.IsHomogeneous (homogeneousSubmodule σ F)) :
       simp only [homogeneousSubmoduleI, Submodule.coe_inf, Submodule.coe_restrictScalars,
         Set.mem_image, Set.mem_inter_iff, SetLike.mem_coe, mem_homogeneousSubmodule]
       use f
-    · contrapose! hf0
+    · contrapose hf0
       exact (MonomialOrder.leadingTerm_eq_zero_iff f).mp hf0
 
 lemma initI_monomial : ∃ s : Set (σ →₀ ℕ), initI m I =
@@ -97,7 +104,7 @@ lemma initI_monomial : ∃ s : Set (σ →₀ ℕ), initI m I =
   use s
   rw [← SetLike.coe_set_eq, ← hs, initI_eq_init]
 
-lemma initI_homo : (initI m I).IsHomogeneous (homogeneousSubmodule σ F) := by
+lemma initI_homog : (initI m I).IsHomogeneous (homogeneousSubmodule σ F) := by
   obtain ⟨s, hs⟩ := initI_monomial (m := m) (I := I)
   rw [hs]
   refine Ideal.homogeneous_span _ _ ?_
@@ -125,7 +132,7 @@ lemma initI_ne_bot (h : I ≠ ⊥) (hI : I.IsHomogeneous (homogeneousSubmodule �
   by_cases! hm : minDeg I = 0
   · rw [minDeg_zero_iff hI] at hm
     simp_all
-  obtain ⟨x, hx, hx0, hxh⟩ := nonzero_homo_of_minDeg_nonzero hm
+  obtain ⟨x, hx, hx0, hxh⟩ := nonzero_homog_of_minDeg_nonzero hm
   rw [ne_eq, Submodule.eq_bot_iff] at ⊢
   push Not at ⊢
   use m.leadingTerm x
