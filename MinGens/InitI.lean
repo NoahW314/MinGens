@@ -3,13 +3,17 @@ Copyright (c) 2026 Noah Walker. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Noah Walker
 -/
-import Mathlib
-import SymmetricIdeals
-import MinGens.Basic
-import MinGens.Init
+module
+
+public import Mathlib
+public import SymmetricIdeals
+public import MinGens.Basic
+public import MinGens.Init
 
 /-!
 -/
+
+@[expose] public section
 
 open MvPolynomial AddMonoidAlgebra
 
@@ -17,11 +21,16 @@ attribute [local instance] MvPolynomial.gradedAlgebra
 
 variable {F σ : Type*} [Field F] {m : MonomialOrder σ}
 
+-- TODO: either fold this into the definition of init or make better use of the init lemmas.
+
 noncomputable
 def initI (m : MonomialOrder σ) (I : Ideal (MvPolynomial σ F)) :=
   Ideal.span <| SetLike.coe <| init m <| SetLike.coe I
 
 variable {I : Ideal (MvPolynomial σ F)}
+
+@[simp]
+lemma initI_bot_eq_bot : initI m (⊥ : Ideal (MvPolynomial σ F)) = ⊥ := by simp [initI]
 
 lemma initI_eq_init : SetLike.coe (initI m I) = SetLike.coe (init m (SetLike.coe I)) := by
   ext f
@@ -55,49 +64,6 @@ lemma initI_eq_init : SetLike.coe (initI m I) = SetLike.coe (init m (SetLike.coe
   · intro hf
     exact Submodule.mem_span_of_mem hf
 
-lemma minDeg_initI (hI : I.IsHomogeneous (homogeneousSubmodule σ F)) :
-    minDeg (initI m I) = minDeg I := by
-  unfold minDeg
-  congr 1
-  ext n
-  simp only [homogeneousSubmoduleI, ne_eq, Submodule.eq_bot_iff, Submodule.mem_inf,
-    mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall,
-    Set.mem_ofPred_eq]
-  simp only [← SetLike.mem_coe]
-  rw [initI_eq_init]
-  simp only [SetLike.mem_coe, exists_prop]
-  have h : (∃ x, x.IsHomogeneous n ∧ x ∈ init m (SetLike.coe I) ∧ x ≠ 0) ↔
-      homogeneousSubmodule σ F n ⊓ (init m (SetLike.coe I)) ≠ ⊥ := by
-    simp [Submodule.eq_bot_iff]
-  rw [h, ← init_homogSubI hI, ne_eq, Submodule.eq_bot_iff]
-  push Not
-  clear h
-  constructor
-  · intro ⟨f, hf, hf0⟩
-    simp only [init, Submodule.mem_span_iff_exists_finset_subset, Function.support_subset_iff,
-      ne_eq, SetLike.mem_coe] at hf
-    obtain ⟨φ, t, ht, hφt, hf⟩ := hf
-    rw [← hf] at hf0
-    apply Finset.exists_ne_zero_of_sum_ne_zero at hf0
-    obtain ⟨a, hat, ha0⟩ := hf0
-    apply ht at hat
-    simp only [ne_eq, smul_eq_zero, not_or] at ha0
-    simp only [homogeneousSubmoduleI, Submodule.coe_inf, Submodule.coe_restrictScalars,
-      Set.mem_image, Set.mem_inter_iff, SetLike.mem_coe, mem_homogeneousSubmodule] at hat
-    obtain ⟨g, ⟨hgh, hg⟩, hga⟩ := hat
-    apply And.right at ha0
-    rw [← hga, m.leadingTerm_eq_zero_iff] at ha0
-    use g
-  · intro ⟨f, hfh, hf, hf0⟩
-    use m.leadingTerm f
-    constructor
-    · refine Submodule.mem_span_of_mem ?_
-      simp only [homogeneousSubmoduleI, Submodule.coe_inf, Submodule.coe_restrictScalars,
-        Set.mem_image, Set.mem_inter_iff, SetLike.mem_coe, mem_homogeneousSubmodule]
-      use f
-    · contrapose hf0
-      exact (MonomialOrder.leadingTerm_eq_zero_iff f).mp hf0
-
 lemma initI_monomial : ∃ s : Set (σ →₀ ℕ), initI m I =
     Ideal.span ((fun d ↦ monomial d (1 : F)) '' s) := by
   obtain ⟨s, hs⟩ := init_monomial (m := m) I
@@ -124,13 +90,10 @@ lemma initI_top_eq_top : initI m (⊤ : Ideal (MvPolynomial σ F)) = ⊤ := by
   use 1
   exact m.leadingTerm_one
 
-@[simp]
-lemma initI_bot_eq_bot : initI m (⊥ : Ideal (MvPolynomial σ F)) = ⊥ := by simp [initI]
-
 lemma initI_ne_bot (h : I ≠ ⊥) (hI : I.IsHomogeneous (homogeneousSubmodule σ F)) :
     initI m I ≠ ⊥ := by
   by_cases! hm : minDeg I = 0
-  · rw [minDeg_zero_iff hI] at hm
+  · rw [minDeg_eq_zero_iff hI] at hm
     simp_all
   obtain ⟨x, hx, hx0, hxh⟩ := nonzero_homog_of_minDeg_nonzero hm
   rw [ne_eq, Submodule.eq_bot_iff] at ⊢
@@ -156,3 +119,26 @@ lemma initI_mul {J : Ideal (MvPolynomial σ F)} :
 lemma restrictScalars_initI : Submodule.restrictScalars F (initI m I) = init m I := by
   ext f
   rw [Submodule.restrictScalars_mem, ← SetLike.mem_coe, initI_eq_init, SetLike.mem_coe]
+
+lemma minDeg_initI (hI : I.IsHomogeneous (homogeneousSubmodule σ F)) :
+    minDeg (initI m I) = minDeg I := by
+  by_cases! hIB : I = ⊥
+  · simp [hIB]
+  by_cases! hIT : I = ⊤
+  · simp [hIT]
+  refine le_antisymm ?_ ?_
+  · refine minDeg_le ?_
+    unfold homogeneousSubmoduleI
+    rw [restrictScalars_initI, ← init_homogSubI hI, ne_eq, init_eq_bot_iff_eq_bot]
+    exact minDeg_mem hIB hI
+  · by_cases! hσ : IsEmpty σ
+    · simp
+    refine le_minDeg ?_ initI_homog ?_
+    · rwa [ne_eq, ← Submodule.restrictScalars_eq_bot_iff F, restrictScalars_initI,
+        ← Ideal.coe_restrictScalars (R := F), init_eq_bot_iff_eq_bot,
+        Submodule.restrictScalars_eq_bot_iff]
+    · rw [homogeneousSubmoduleI, restrictScalars_initI, ← init_homogSubI hI, init_eq_bot_iff_eq_bot]
+      by_contra! h
+      apply minDeg_le at h
+      have hmd : minDeg I = 0 := by lia
+      simp [minDeg_eq_zero_iff hI, hIB, hIT] at hmd

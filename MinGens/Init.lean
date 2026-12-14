@@ -3,11 +3,15 @@ Copyright (c) 2026 Noah Walker. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Noah Walker
 -/
-import Mathlib
-import MinGens.Basic
+module
+
+public import Mathlib
+public import MinGens.Basic
 
 /-!
 -/
+
+@[expose] public section
 
 open MvPolynomial AddMonoidAlgebra
 
@@ -15,6 +19,10 @@ attribute [local instance] MvPolynomial.gradedAlgebra
 
 variable {F σ : Type*} [Field F] (m : MonomialOrder σ)
 
+/-
+TODO: this init stuff can be done better.  Perhaps we could even take in a submodule of some random
+type and then prove stuff about that. Regardless, we should provide a better API.
+-/
 
 noncomputable
 def init (V : Set (MvPolynomial σ F)) : Submodule F (MvPolynomial σ F) :=
@@ -162,7 +170,7 @@ theorem grading_init (M : Submodule F (MvPolynomial σ F)) {n : ℕ}
       rw [Finsupp.ext_iff] at hf
       specialize hf d
       simp only [AddMonoidAlgebra.coeff_sum, AddMonoidAlgebra.coeff_smul, sum_apply,
-        Finsupp.coe_smul, Pi.smul_apply, smul_eq_mul] at hf
+        FunLike.coe_smul, Pi.smul_apply, smul_eq_mul] at hf
       rw [mem_support_iff, ← hf] at hd'
       apply Finset.exists_ne_zero_of_sum_ne_zero at hd'
       obtain ⟨g, hgt, hgc⟩ := hd'
@@ -174,7 +182,7 @@ theorem grading_init (M : Submodule F (MvPolynomial σ F)) {n : ℕ}
       classical rw [← hxg, MonomialOrder.leadingTerm, coeff_monomial] at hgc
       simp only [ite_eq_right_iff, m.leadingCoeff_eq_zero_iff, Classical.not_imp, ne_eq] at hgc
       have hxg' := hxg
-      rw [MonomialOrder.leadingTerm, hgc.1] at hxg
+      rw [MonomialOrder.leadingTerm, ← hgc.1] at hxg
       have h1 : (1 : F) = (m.leadingCoeff x)⁻¹ * m.leadingCoeff x := by
         symm
         refine inv_mul_cancel₀ ?_
@@ -194,7 +202,7 @@ theorem grading_init (M : Submodule F (MvPolynomial σ F)) {n : ℕ}
     rw [Finsupp.ext_iff] at hc
     specialize hc c
     classical simp only [AddMonoidAlgebra.coeff_sum, AddMonoidAlgebra.coeff_smul, sum_apply,
-      Finsupp.coe_smul, Pi.smul_apply, smul_eq_mul, coeff_monomial, ↓reduceIte] at hc
+      FunLike.coe_smul, Pi.smul_apply, smul_eq_mul, coeff_monomial, ↓reduceIte] at hc
     have h01 := one_ne_zero' F
     rw [← hc] at h01
     apply Finset.exists_ne_zero_of_sum_ne_zero at h01
@@ -207,7 +215,7 @@ theorem grading_init (M : Submodule F (MvPolynomial σ F)) {n : ℕ}
     classical rw [← hxg, MonomialOrder.leadingTerm, coeff_monomial] at hgc
     simp only [ite_eq_right_iff, m.leadingCoeff_eq_zero_iff, Classical.not_imp, ne_eq] at hgc
     have hxg' := hxg
-    rw [MonomialOrder.leadingTerm, hgc.1] at hxg
+    rw [MonomialOrder.leadingTerm, ← hgc.1] at hxg
     have h1 : (1 : F) = (m.leadingCoeff x)⁻¹ * m.leadingCoeff x := by
       symm
       refine inv_mul_cancel₀ ?_
@@ -239,7 +247,7 @@ lemma init_homogSubI {n : ℕ} {I : Ideal (MvPolynomial σ F)}
   rw [homogeneousSubmoduleI, grading_init _ hI]
   congr 1
 
-
+-- TODO: upstream?
 lemma Finset.apply_sup'_eq_sup'_comp_of_monotone {α β ι : Type*} [LinearOrder α] {s : Finset ι}
     {f : ι → α} [OrderBot α] [SemilatticeSup β] [OrderBot β] {g : α → β} (mono_g : Monotone g)
     (H : s.Nonempty) : g (s.sup' H f) = s.sup' H (g ∘ f) := by
@@ -247,13 +255,13 @@ lemma Finset.apply_sup'_eq_sup'_comp_of_monotone {α β ι : Type*} [LinearOrder
   exact Finset.apply_sup_eq_sup_comp_of_nonempty mono_g H
 
 lemma sum_zero_distinct_degrees' {M : Submodule F (MvPolynomial σ F)}
-    {ι : Type*} {v : ι → M} (h : ∀ x y : ι, x ≠ y → m.degree (v x).1 ≠ m.degree (v y).1)
-    (s : Finset ι) (h0 : ∀ i ∈ s, v i ≠ 0) (h00 : ∃ i₀ : ι, m.degree (v i₀).1 = 0) (g : ι → F)
+    {ι : Type*} {v : ι → M} (h : ∀ x y : ι, x ≠ y → m.degree (v x).val ≠ m.degree (v y).val)
+    (s : Finset ι) (h0 : ∀ i ∈ s, v i ≠ 0) (h00 : ∃ i₀ : ι, m.degree (v i₀).val = 0) (g : ι → F)
     (hs : ∑ i ∈ s, g i • v i = 0) (i : ι) (hi : i ∈ s) : g i = 0 := by
   let ordi : Ord ι :=
-    { compare i j := Ord.compare (m.toSyn (m.degree (v i).1)) (m.toSyn (m.degree (v j).1))}
+    { compare i j := Ord.compare (m.toSyn (m.degree (v i).val)) (m.toSyn (m.degree (v j).val))}
   let lio : LinearOrder ι := by
-    refine LinearOrder.liftWithOrd' (fun i : ι ↦ m.toSyn (m.degree (v i).1)) ?_ ?_
+    refine LinearOrder.liftWithOrd' (fun i : ι ↦ m.toSyn (m.degree (v i).val)) ?_ ?_
     · intro i j
       simp only [EmbeddingLike.apply_eq_iff_eq]
       contrapose!
@@ -263,7 +271,7 @@ lemma sum_zero_distinct_degrees' {M : Submodule F (MvPolynomial σ F)}
   let boti : Bot ι := { bot := Classical.choose h00 }
   let obi : OrderBot ι := by
     have hi₀ :=  Classical.choose_spec h00
-    refine OrderBot.lift (fun i : ι ↦ m.toSyn (m.degree (v i).1)) (fun _ _ a ↦ a) ?_
+    refine OrderBot.lift (fun i : ι ↦ m.toSyn (m.degree (v i).val)) (fun _ _ a ↦ a) ?_
     rwa [MonomialOrder.bot_eq_zero, EmbeddingLike.map_eq_zero_iff, Bot.bot]
   have hne : s.Nonempty := by use i
   by_cases! hg : ∃ k ∈ s, g k = 0
@@ -277,7 +285,7 @@ lemma sum_zero_distinct_degrees' {M : Submodule F (MvPolynomial σ F)}
       have h0' : ∀ i ∈ s.erase j, v i ≠ 0 := by grind
       exact sum_zero_distinct_degrees' h (s.erase j) h0' h00 g hs' i his
   let j : ι := s.max' hne
-  by_cases! hj0 : m.degree (v j).1 = 0
+  by_cases! hj0 : m.degree (v j).val = 0
   · suffices s = {j} by
       simp [this, h0 j (Finset.max'_mem s hne)] at hs
       simp_all
@@ -290,7 +298,7 @@ lemma sum_zero_distinct_degrees' {M : Submodule F (MvPolynomial σ F)}
         rw [this]
         exact bot_le
       contrapose! hj0
-      have hb : m.degree (v ⊥).1 = 0 := by
+      have hb : m.degree (v ⊥).val = 0 := by
         have hi₀ := Classical.choose_spec h00
         unfold Bot.bot
         simp [boti, hi₀]
@@ -314,15 +322,15 @@ lemma sum_zero_distinct_degrees' {M : Submodule F (MvPolynomial σ F)}
   · simp only [hsj, Finset.sup_empty, MonomialOrder.bot_eq_zero]
     rw [← map_zero m.toSyn]
     exact m.toSyn_strictMono <| pos_of_ne_zero hj0
-  suffices (s.erase j).sup (fun x ↦ m.toSyn (m.degree (g x • (v x).1))) =
-      m.toSyn (m.degree (v ((s.erase j).max' hsj)).1) by
+  suffices (s.erase j).sup (fun x ↦ m.toSyn (m.degree (g x • (v x).val))) =
+      m.toSyn (m.degree (v ((s.erase j).max' hsj)).val) by
     rw [this]
     suffices (s.erase j).max' hsj < j by exact this
     refine lt_of_le_of_ne ?_ ?_
     · exact Finset.max'_subset hsj <| Finset.erase_subset j s
     · exact Finset.max'_erase_ne_self hsj
   unfold Finset.max'
-  have hmm : Monotone (fun k ↦ m.toSyn (m.degree (v k).1)) := fun _ _ a ↦ a
+  have hmm : Monotone (fun k ↦ m.toSyn (m.degree (v k).val)) := fun _ _ a ↦ a
   rw [Finset.apply_sup'_eq_sup'_comp_of_monotone hmm]
   simp only [Function.comp_apply, id_eq, Finset.sup'_eq_sup]
   refine Finset.sup_congr rfl ?_
@@ -333,12 +341,12 @@ lemma sum_zero_distinct_degrees' {M : Submodule F (MvPolynomial σ F)}
   decreasing_by
     simp [Finset.card_erase_of_mem, hj, hne]
 
-open Classical in
 lemma sum_zero_distinct_degrees {M : Submodule F (MvPolynomial σ F)}
-    {ι : Type*} {v : ι → M} (h : ∀ x y : ι, x ≠ y → m.degree (v x).1 ≠ m.degree (v y).1)
+    {ι : Type*} {v : ι → M} (h : ∀ x y : ι, x ≠ y → m.degree (v x).val ≠ m.degree (v y).val)
     (s : Finset ι) (h0 : ∀ i ∈ s, v i ≠ 0) (g : ι → F) (hs : ∑ i ∈ s, g i • v i = 0) (i : ι)
     (hi : i ∈ s) : g i = 0 := by
-  by_cases! h00 : ∃ i : ι, m.degree (v i).1 = 0
+  classical
+  by_cases! h00 : ∃ i : ι, m.degree (v i).val = 0
   · exact sum_zero_distinct_degrees' h s h0 h00 g hs i hi
   let v' := Function.extend WithBot.some v 0
   let s' : Finset (WithBot ι) := Finset.image WithBot.some s
@@ -353,7 +361,7 @@ lemma sum_zero_distinct_degrees {M : Submodule F (MvPolynomial σ F)}
   have hs' : ∑ i ∈ s', g' i • v' i = 0 := by
     simp [s', g', v', Function.Injective.extend_apply WithBot.coe_injective, hs]
   have hi' : i' ∈ s' := by grind
-  have h' : ∀ x y : WithBot ι, x ≠ y → m.degree (v' x).1 ≠ m.degree (v' y).1 := by
+  have h' : ∀ x y : WithBot ι, x ≠ y → m.degree (v' x).val ≠ m.degree (v' y).val := by
     intro i' j' hij'
     by_cases! hib : i' = ⊥
     · have hjb : j' ≠ ⊥ := by
@@ -379,7 +387,7 @@ lemma sum_zero_distinct_degrees {M : Submodule F (MvPolynomial σ F)}
     refine h i j ?_
     rw [← hi, ← hj] at hij'
     exact Ne.intro fun a ↦ hij' (congrArg WithBot.some a)
-  have h00' : ∃ i₀ : WithBot ι, m.degree (v' i₀).1 = 0 := by
+  have h00' : ∃ i₀ : WithBot ι, m.degree (v' i₀).val = 0 := by
     use ⊥
     simp [v']
   have hig' := sum_zero_distinct_degrees' h' s' h0' h00' g' hs' i' hi'
@@ -387,8 +395,8 @@ lemma sum_zero_distinct_degrees {M : Submodule F (MvPolynomial σ F)}
   unfold g'
   rw [Function.Injective.extend_apply WithBot.coe_injective]
 
-lemma linearIndependent_of_distinct_degrees {M : Submodule F (MvPolynomial σ F)}
-    {ι : Type*} {v : ι → M} (h : ∀ x y : ι, x ≠ y → m.degree (v x).1 ≠ m.degree (v y).1)
+lemma LinearIndependent.of_degree_ne {M : Submodule F (MvPolynomial σ F)}
+    {ι : Type*} {v : ι → M} (h : ∀ x y : ι, x ≠ y → m.degree (v x).val ≠ m.degree (v y).val)
     (h0 : ∀ i, v i ≠ 0) :
     LinearIndependent F v := by
   rw [linearIndependent_iff']
@@ -415,13 +423,13 @@ lemma exists_reduced_elts {c : σ →₀ ℕ} (hc : c ∈ m.degree '' (SetLike.c
 variable (m : MonomialOrder σ)
 
 private noncomputable def φ : (m.degree '' (SetLike.coe V \ {0})) → V := fun c ↦
-    ⟨Classical.choose (exists_reduced_elts _ c.2),
-    Classical.choose_spec (exists_reduced_elts _ c.2) |>.1⟩
+    ⟨Classical.choose (exists_reduced_elts _ c.property),
+    Classical.choose_spec (exists_reduced_elts _ c.property) |>.1⟩
 private noncomputable def ψ : (m.degree '' (SetLike.coe V \ {0})) → init m (SetLike.coe V) :=
   fun c ↦
     ⟨monomial c (1 : F),
     by
-    have hc := c.2
+    have hc := c.property
     rw [Set.mem_image] at hc
     obtain ⟨f, hf, hfc⟩ := hc
     rw [← hfc]
@@ -442,6 +450,7 @@ variable {m : MonomialOrder σ}
 
 open scoped MonomialOrder
 
+-- TODO: upstream?
 lemma reduce_eq_zero_of_degree_eq_zero {f g : MvPolynomial σ F} (hgu : IsUnit (m.leadingCoeff g))
     (hf : m.degree f = 0) (hg : m.degree g = 0) : m.reduce hgu f = 0 := by
   unfold MonomialOrder.reduce
@@ -451,7 +460,7 @@ lemma reduce_eq_zero_of_degree_eq_zero {f g : MvPolynomial σ F} (hgu : IsUnit (
   conv => lhs; rhs; rhs; rw [hg]
   rw [mul_comm, ← mul_assoc, ← C_mul, hgu.mul_inv_cancel, ← C_mul, one_mul, sub_self]
 
-lemma mem_span_range {f : MvPolynomial σ F} (h : f ∈ V) :
+private lemma mem_span_range {f : MvPolynomial σ F} (h : f ∈ V) :
     f ∈ Submodule.span F (Subtype.val '' Set.range (φ V m)) := by
   let p : m.syn → Prop := fun d ↦ ∀ f ∈ V, m.toSyn (m.degree f) = d →
     f ∈ Submodule.span F (Subtype.val '' Set.range (φ V m))
@@ -499,7 +508,7 @@ lemma mem_span_range {f : MvPolynomial σ F} (h : f ∈ V) :
   contrapose hd0
   rw [← hfd, hd0, map_zero]
 
-lemma span_range_eq : Submodule.span F (Subtype.val '' Set.range (φ V m)) = V := by
+private lemma span_range_eq : Submodule.span F (Subtype.val '' Set.range (φ V m)) = V := by
   refine le_antisymm ?_ ?_
   · rw [Submodule.span_le]
     intro f
@@ -510,7 +519,7 @@ lemma span_range_eq : Submodule.span F (Subtype.val '' Set.range (φ V m)) = V :
 theorem rank_init : Module.rank F (init m (SetLike.coe V)) = Module.rank F V := by
   -- they have pairwise disjoint leading terms (degrees)
   have hlis : LinearIndependent F (φ V m) := by
-    refine linearIndependent_of_distinct_degrees (m := m) ?_ ?_
+    refine LinearIndependent.of_degree_ne (m := m) ?_ ?_
     · simp [φ]
       grind
     · simp only [φ, ne_eq, Submodule.mk_eq_zero, Subtype.forall, Set.mem_image,
@@ -525,7 +534,7 @@ theorem rank_init : Module.rank F (init m (SetLike.coe V)) = Module.rank F V := 
       simp [hg1]
   -- distinct monomials are always linearly independent
   have hlit : LinearIndependent F (ψ V m) := by
-    refine linearIndependent_of_distinct_degrees (m := m) ?_ ?_
+    refine LinearIndependent.of_degree_ne (m := m) ?_ ?_
     · classical simp [ψ, MonomialOrder.degree_monomial]
     · simp [ψ]
   have hss : Submodule.span F (Set.range (φ V m)) = ⊤ := by
@@ -590,3 +599,6 @@ theorem rank_init : Module.rank F (init m (SetLike.coe V)) = Module.rank F V := 
 
 theorem finrank_init : Module.finrank F (init m (SetLike.coe V)) = Module.finrank F V := by
   simp [Module.finrank, rank_init]
+
+lemma init_eq_bot_iff_eq_bot : init m (SetLike.coe V) = ⊥ ↔ V = ⊥ := by
+  rw [← Submodule.rank_eq_zero, rank_init, Submodule.rank_eq_zero]

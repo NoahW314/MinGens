@@ -3,14 +3,17 @@ Copyright (c) 2026 Noah Walker. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Noah Walker
 -/
-import Mathlib
-import SymmetricIdeals.Homogeneous.SingleDegGen
-import SymmetricIdeals.Homogeneous.MinimalGenerators
-import SymmetricIdeals.Homogeneous.GradedMinimalGenerators
-import SymmetricIdeals.Product.Monomial
+module
+
+public import Mathlib
+public import SymmetricIdeals.Homogeneous.SingleDegGen
+public import SymmetricIdeals.Homogeneous.MinimalGenerators
+public import SymmetricIdeals.Product.Monomial
 
 /-!
 -/
+
+public section
 
 open MvPolynomial
 
@@ -69,23 +72,6 @@ variable {I : Ideal (MvPolynomial σ F)}
 lemma homogSubI_top : homogeneousSubmoduleI 0 (⊤ : Ideal (MvPolynomial σ F)) = 1 := by
   simp [homogeneousSubmoduleI]
 
-@[simp]
-lemma homogSubI_bot : homogeneousSubmoduleI 0 (⊥ : Ideal (MvPolynomial σ F)) = ⊥ := by
-  simp [homogeneousSubmoduleI]
-
-lemma minDeg_zero_of_homogSubI_minDeg_eq_bot (h : homogeneousSubmoduleI (minDeg I) I = ⊥) :
-    minDeg I = 0 := by
-  simp only [Submodule.eq_bot_iff] at h
-  contrapose! h
-  have hin : {n | homogeneousSubmoduleI n I ≠ ⊥}.Nonempty := by
-    contrapose! h
-    simp [minDeg, h]
-  apply Nat.sInf_mem at hin
-  rw [← minDeg] at hin
-  simp [Submodule.eq_bot_iff] at hin
-  simp
-  tauto
-
 lemma homogSubI_mul {J : Ideal (MvPolynomial σ F)} {n m : ℕ} :
     (homogeneousSubmoduleI n I) * (homogeneousSubmoduleI m J) ≤
     homogeneousSubmoduleI (n + m) (I * J) := by
@@ -98,12 +84,12 @@ lemma homogSubI_mul {J : Ideal (MvPolynomial σ F)} {n m : ℕ} :
 lemma homogSubI_minDeg_span {S : Set (MvPolynomial σ F)} (h : ∀ f ∈ S, ∃ n, f.IsHomogeneous n) :
     homogeneousSubmoduleI (minDeg (Ideal.span S)) (Ideal.span S) =
     Submodule.span F (homogeneousSubmodule σ F (minDeg (Ideal.span S)) ⊓ S) := by
-  have : S = ⋃ s : S, {s.1} := Eq.symm (Set.iUnion_of_singleton_coe S)
+  have : S = ⋃ s : S, {s.val} := Eq.symm (Set.iUnion_of_singleton_coe S)
   conv => lhs; rhs; rw [this, Ideal.span_iUnion]
   rw [homogSubI_iSup]
-  · have : ∀ s : S, homogeneousSubmoduleI (minDeg (Ideal.span S)) (Ideal.span {s.1}) =
-        if Classical.choose (h s.1 s.2) = minDeg (Ideal.span S)
-        then Submodule.span F {s.1} else 0 := by
+  · have : ∀ s : S, homogeneousSubmoduleI (minDeg (Ideal.span S)) (Ideal.span {s.val}) =
+        if Classical.choose (h s.val s.property) = minDeg (Ideal.span S)
+        then Submodule.span F {s.val} else 0 := by
       intro ⟨s, hs⟩
       by_cases! hs0 : s = 0
       · simp [hs0, homogeneousSubmoduleI]
@@ -120,10 +106,9 @@ lemma homogSubI_minDeg_span {S : Set (MvPolynomial σ F)} (h : ∀ f ∈ S, ∃ 
         have hsd : d > minDeg (Ideal.span S) := by
           push Not at hc; symm at hc
           refine lt_of_le_of_ne ?_ hc
-          refine Nat.sInf_le ?_
+          refine minDeg_le ?_
           simp only [homogeneousSubmoduleI, ne_eq, Submodule.eq_bot_iff, Submodule.mem_inf,
-            mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall,
-            Set.mem_ofPred_eq]
+            mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall]
           use s, hsh
           simp only [hs0, not_false_eq_true, exists_prop, and_true]
           exact Submodule.mem_span_of_mem hs
@@ -178,7 +163,7 @@ lemma minDeg_eq_iff {n : ℕ} (h : I ≠ ⊥) (hI : I.IsHomogeneous (homogeneous
   · intro hn
     by_cases! h0 : n = 0
     · subst h0
-      rw [minDeg_zero_iff hI] at hn
+      rw [minDeg_eq_zero_iff hI] at hn
       simp only [h, or_false] at hn
       subst hn
       simp only [Submodule.mem_top, ne_eq, true_and, ge_iff_le, zero_le, implies_true, and_true]
@@ -191,29 +176,28 @@ lemma minDeg_eq_iff {n : ℕ} (h : I ≠ ⊥) (hI : I.IsHomogeneous (homogeneous
       exact this
     · intro k g hg hg0 hgh
       rw [← hn]
-      refine Nat.sInf_le ?_
+      refine minDeg_le ?_
       simp only [homogeneousSubmoduleI, ne_eq, Submodule.eq_bot_iff, Submodule.mem_inf,
-        mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall,
-        Set.mem_ofPred_eq]
+        mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall]
       use g
   · intro ⟨⟨f, hf, hf0, hfh⟩, hg⟩
     refine le_antisymm ?_ ?_
-    · refine Nat.sInf_le ?_
+    · refine minDeg_le ?_
       simp only [homogeneousSubmoduleI, ne_eq, Submodule.eq_bot_iff, Submodule.mem_inf,
-        mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall,
-        Set.mem_ofPred_eq]
+        mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall]
       use f
-    · refine le_csInf ?_ ?_
-      · use n
-        simp only [homogeneousSubmoduleI, ne_eq, Submodule.eq_bot_iff, Submodule.mem_inf,
-          mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall,
-          Set.mem_ofPred_eq]
-        use f
-      · simp only [homogeneousSubmoduleI, ne_eq, Submodule.eq_bot_iff, Submodule.mem_inf,
-          mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall,
-          Set.mem_ofPred_eq, forall_exists_index]
-        intro k g hgh hgI hg0
-        exact hg k g hgI hg0 hgh
+    · by_cases! hn0 : n = 0
+      · simp [hn0]
+      have : Nonempty σ := by
+        contrapose! hn0
+        exact hfh.inj_right (isHomogeneous_of_isEmpty σ F f) hf0
+      refine le_minDeg h hI ?_
+      simp only [homogeneousSubmoduleI, Submodule.eq_bot_iff, Submodule.mem_inf,
+        mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp]
+      intro x hx hxI
+      contrapose! hg
+      use (n - 1), x, hxI, hg, hx
+      lia
 
 lemma minDeg_mul_of_homog {J : Ideal (MvPolynomial σ F)}
     (hI : I.IsHomogeneous (homogeneousSubmodule σ F))
@@ -269,10 +253,9 @@ lemma minDeg_mul_of_homog {J : Ideal (MvPolynomial σ F)}
     rw [← hbc, map_add]
     suffices b.degree ≥ minDeg I ∧ c.degree ≥ minDeg J by grind
     constructor
-    · refine Nat.sInf_le ?_
+    · refine minDeg_le ?_
       simp only [homogeneousSubmoduleI, ne_eq, Submodule.eq_bot_iff, Submodule.mem_inf,
-        mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall,
-        Set.mem_ofPred_eq, exists_prop]
+        mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall, exists_prop]
       use homogeneousComponent b.degree x
       constructor
       · exact homogeneousComponent_isHomogeneous (Finsupp.degree b) x
@@ -284,10 +267,9 @@ lemma minDeg_mul_of_homog {J : Ideal (MvPolynomial σ F)}
         push Not
         use b
         simp [coeff_homogeneousComponent, hbx]
-    · refine Nat.sInf_le ?_
+    · refine minDeg_le ?_
       simp only [homogeneousSubmoduleI, ne_eq, Submodule.eq_bot_iff, Submodule.mem_inf,
-        mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall,
-        Set.mem_ofPred_eq, exists_prop]
+        mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall, exists_prop]
       use homogeneousComponent c.degree y
       constructor
       · exact homogeneousComponent_isHomogeneous (Finsupp.degree c) y

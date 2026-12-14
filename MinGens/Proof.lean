@@ -3,13 +3,17 @@ Copyright (c) 2026 Noah Walker. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Noah Walker
 -/
-import Mathlib
-import MinGens.Trunc
-import MinGens.InitI
-import MinGens.Init
+module
+
+public import Mathlib
+public import MinGens.Trunc
+public import MinGens.InitI
+public import MinGens.Init
 
 /-!
 -/
+
+@[expose] public section
 
 open MvPolynomial AddMonoidAlgebra
 
@@ -70,10 +74,9 @@ lemma monomial_span_eq_homoSubI (s : Set (σ →₀ ℕ))
         grind
       refine le_antisymm (Finsupp.degree_mono hac) ?_
       rw [hcd]
-      refine Nat.sInf_le ?_
+      refine minDeg_le ?_
       simp only [homogeneousSubmoduleI, ne_eq, Submodule.eq_bot_iff, Submodule.mem_inf,
-        mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall,
-        Set.mem_ofPred_eq]
+        mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall]
       use (monomial a (1 : F))
       simp only [monomial_eq_zero, one_ne_zero, not_false_eq_true, exists_prop, and_true,
         isHomogeneous_monomial _ (by rfl), true_and]
@@ -89,7 +92,6 @@ lemma monomial_span_eq_homoSubI (s : Set (σ →₀ ℕ))
 
 variable [Finite σ] [LinearOrder σ]
 
-open Classical in
 theorem exists_singleDeg_finset_of_exists_set
     (h : ∃ s : Set (σ →₀ ℕ), I = Ideal.span ((fun d ↦ monomial d (1 : F)) '' s))
     (hI : IsSingleDegGen I) :
@@ -104,14 +106,14 @@ theorem exists_singleDeg_finset_of_exists_set
     exact homogSubI_mod_fin (minDeg I) I
   obtain ⟨s', hs, hsr, hsp, hsi⟩ := Submodule.exists_finset_span_eq_linearIndepOn F
     ((fun c ↦ monomial c (1 : F)) '' t)
-  have hs' : ∀ x : s', ∃ c, x.1 = monomial c (1 : F) := by
+  have hs' : ∀ x : s', ∃ c, x.val = monomial c (1 : F) := by
     intro ⟨x, hx⟩
     have hx' := hs hx
     grind
   let φ : s' → (σ →₀ ℕ) := fun x ↦ Classical.choose (hs' x)
   use Finset.image φ Finset.univ
   constructor
-  · unfold IsSingleDegGen at hI
+  · rw [isSingleDegGen_iff_eq_span] at hI
     rw [hI]
     conv => rhs; rw [Ideal.span, ← Submodule.span_span_of_tower F _ _, ← Ideal.span]
     congr 1
@@ -149,11 +151,11 @@ theorem exists_singleDeg_finset_of_exists_set
       have hb := Classical.choose_spec (hs' b)
       rw [← Subtype.coe_inj, ha, hb, hab]
 
-lemma linearIndependent_of_monomial {M : Submodule F (MvPolynomial σ F)} {b : Finset M}
+lemma LinearIndependent.of_monomial {M : Submodule F (MvPolynomial σ F)} {b : Finset M}
     (h : ∀ x ∈ b, ∃ d : σ →₀ ℕ, x = monomial d (1 : F)) :
     LinearIndependent F (fun x ↦ x : b → M) := by
   let m : MonomialOrder σ := MonomialOrder.degLex
-  refine linearIndependent_of_distinct_degrees (m := m) ?_ ?_
+  refine LinearIndependent.of_degree_ne (m := m) ?_ ?_
   · intro ⟨x, hx⟩ ⟨y, hy⟩ hxy
     simp only [ne_eq, Subtype.mk.injEq] at hxy ⊢
     contrapose hxy
@@ -163,7 +165,7 @@ lemma linearIndependent_of_monomial {M : Submodule F (MvPolynomial σ F)} {b : F
     simp [← Subtype.coe_inj, hc, hd, hxy]
   · intro ⟨x, hx⟩
     obtain ⟨c, hc⟩ := h x hx
-    suffices x.1 ≠ 0 by
+    suffices x.val ≠ 0 by
       contrapose this
       simp_all
     simp [hc]
@@ -260,10 +262,7 @@ theorem minGens_bound_monomial {I J : Ideal (MvPolynomial σ F)} (hIs : IsSingle
           exact hcd
     · have : Module.Finite F (homogeneousSubmoduleI (minDeg J) J) := homogSubI_mod_fin (minDeg J) J
       rw [Submodule.one_le_finrank_iff]
-      refine minDeg_mem ?_
-      rw [ne_eq, minDeg_zero_iff]
-      · simp [hJB, hJT]
-      · exact isHomogeneous_of_isSingleDegGen hJs
+      exact minDeg_mem hJB (isHomogeneous_of_isSingleDegGen hJs)
     · rw [Finset.disjoint_iff_ne]
       intro f hf g hg
       simp only [Finset.univ_eq_attach, Finset.mem_image, Finset.mem_attach, true_and,
@@ -287,7 +286,7 @@ theorem minGens_bound_monomial {I J : Ideal (MvPolynomial σ F)} (hIs : IsSingle
           simp
   rw [← hu]
   refine LinearIndependent.finset_card_le_finrank ?_
-  refine linearIndependent_of_monomial ?_
+  refine LinearIndependent.of_monomial ?_
   intro x hx
   simp only [Finset.univ_eq_attach, Finset.mem_union, Finset.mem_image, Finset.mem_attach, true_and,
     Subtype.exists, u, φ, ψ] at hx
@@ -299,7 +298,6 @@ theorem minGens_bound_monomial {I J : Ideal (MvPolynomial σ F)} (hIs : IsSingle
     use (ofLex a + c)
     simp [← hcx]
 
-open Classical in
 theorem minGens_bound {I J : Ideal (MvPolynomial σ F)} (hI : IsSingleDegGen I)
     (hJ : IsSingleDegGen J) (hIB : I ≠ ⊥) (hJB : J ≠ ⊥) :
     minGenSize I + minGenSize J - 1 ≤ minGenSize (I * J) := by

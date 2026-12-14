@@ -3,12 +3,16 @@ Copyright (c) 2026 Noah Walker. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Noah Walker
 -/
-import Mathlib
-import SymmetricIdeals
-import MinGens.Basic
+module
+
+public import Mathlib
+public import SymmetricIdeals
+public import MinGens.Basic
 
 /-!
 -/
+
+@[expose] public section
 
 open MvPolynomial AddMonoidAlgebra
 
@@ -16,9 +20,11 @@ attribute [local instance] MvPolynomial.gradedAlgebra
 
 variable {F σ : Type*} [Field F] {m : MonomialOrder σ}
 
+-- TODO: rename this.  Trunc should be used for the graded module consisting of the graded pieces
+--   above a certain degree.
 
 noncomputable
-def trunc (I : Ideal (MvPolynomial σ F)) :=
+abbrev trunc (I : Ideal (MvPolynomial σ F)) :=
   Ideal.span <| SetLike.coe (homogeneousSubmoduleI (minDeg I) I)
 
 variable {I : Ideal (MvPolynomial σ F)}
@@ -30,7 +36,9 @@ lemma isSingleDegGen_trunc : IsSingleDegGen (trunc I) := by
   · simp [homogeneousSubmoduleI]
   · rfl
 
-lemma trunc_of_isSingleDegGen (h : IsSingleDegGen I) : trunc I = I := h.symm
+lemma trunc_of_isSingleDegGen (h : IsSingleDegGen I) : trunc I = I := by
+  rw [isSingleDegGen_iff_eq_span] at h
+  nth_rw 2 [h]
 
 lemma trunc_monomial (h : ∃ s : Set (σ →₀ ℕ), I = Ideal.span ((fun d ↦ monomial d (1 : F)) '' s)) :
     ∃ t : Set (σ →₀ ℕ), trunc I = Ideal.span ((fun d ↦ monomial d (1 : F)) '' t) := by
@@ -73,8 +81,7 @@ lemma trunc_ne_bot (h : I ≠ ⊥) (hI : I.IsHomogeneous (homogeneousSubmodule �
   rw [trunc, ne_eq, Ideal.span_eq_bot]
   simp only [SetLike.mem_coe]
   rw [← Submodule.eq_bot_iff]
-  refine minDeg_mem ?_
-  simp [minDeg_zero_iff hI, h, hIT]
+  exact minDeg_mem h hI
 
 lemma trunc_le : trunc I ≤ I := by
   rw [trunc, Ideal.span_le, homogeneousSubmoduleI]
@@ -87,39 +94,13 @@ lemma minDeg_trunc : minDeg (trunc I) = minDeg I := by
       rw [htb, minDeg_bot, this]
     simp only [trunc, Ideal.span_eq_bot, SetLike.mem_coe, ← Submodule.eq_bot_iff] at htb
     contrapose! htb
-    exact minDeg_mem htb
-  refine csInf_eq_csInf_of_forall_exists_le ?_ ?_
-  · simp only [homogeneousSubmoduleI, ne_eq, Submodule.eq_bot_iff, Submodule.mem_inf,
-      mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall,
-      Set.mem_ofPred_eq, forall_exists_index]
-    intro n f hfn hf hf0
-    use n
-    simp only [exists_prop, Std.le_refl, and_true]
-    use f
-    simp only [hfn, hf0, not_false_eq_true, and_true, true_and]
-    exact trunc_le hf
-  · simp only [homogeneousSubmoduleI, ne_eq, Submodule.eq_bot_iff, Submodule.mem_inf,
-      mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall,
-      Set.mem_ofPred_eq, forall_exists_index, exists_prop]
-    intro n f hfn hf hf0
-    simp only [trunc, homogeneousSubmoduleI, Submodule.coe_inf, Submodule.coe_restrictScalars,
-      ne_eq, Ideal.span_eq_bot, Set.mem_inter_iff, SetLike.mem_coe, mem_homogeneousSubmodule,
-      and_imp, not_forall] at htb
-    use minDeg I
-    constructor
-    · obtain ⟨x, hxh, hx, hx0⟩ := htb
-      use x
-      constructor
-      · exact hxh
-      constructor
-      · refine Submodule.mem_span_of_mem ?_
-        simp [homogeneousSubmoduleI, hxh, hx]
-      · exact hx0
-    · refine Nat.sInf_le ?_
-      simp only [homogeneousSubmoduleI, ne_eq, Submodule.eq_bot_iff, Submodule.mem_inf,
-        mem_homogeneousSubmodule, Submodule.restrictScalars_mem, and_imp, not_forall,
-        Set.mem_ofPred_eq]
-      use f
+    exact minDeg_mem' htb
+  unfold trunc
+  refine minDeg_homog ?_ ?_
+  · rw [ne_eq, trunc, Ideal.span_eq_bot] at htb
+    push Not at htb
+    exact htb
+  · simp
 
 lemma homogSubI_trunc : homogeneousSubmoduleI (minDeg I) (trunc I) =
     homogeneousSubmoduleI (minDeg I) I := by
@@ -153,5 +134,4 @@ lemma trunc_monotone {J : Ideal (MvPolynomial σ F)} (h : minDeg I = minDeg J) (
     trunc I ≤ trunc J := by
   unfold trunc
   refine Ideal.span_mono ?_
-  rw [h]
-  exact homogSubI_monotone _ hIJ
+  exact h ▸ homogSubI_monotone _ hIJ
